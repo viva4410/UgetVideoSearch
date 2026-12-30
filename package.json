@@ -1,0 +1,13 @@
+{
+  "name": "uget-video-search",
+  "version": "0.1.0",
+  "description": "本地影视资源检索工具：资源站采集 API 优先，Bing/Google/360 浏览器搜索兜底，只返回可复制直链",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

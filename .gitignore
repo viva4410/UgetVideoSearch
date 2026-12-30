@@ -1,0 +1,12 @@
+node_modules/
+
+# 本地编辑器 / MCP 配置（含本机项目标识，不入库；项目技能保留在 .trae/skills）
+.trae/mcp.json
+
+# 目录内的其他独立项目，不属于本工具
+fkallVideo/
+
+# 运行时产物
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>影视资源检索</title>
+<link rel="icon" href="/favicon.ico" sizes="any" />
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f7f7f8;
+    --surface: #ffffff;
+    --surface-muted: #f0f0f2;
+    --text: #171717;
+    --text-muted: #6b6b74;
+    --border: rgba(23, 23, 23, 0.12);
+    --accent: #0b7a4b;
+    --accent-soft: #e8f7ef;
+    --danger: #c0392b;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #121214;
+      --surface: #1c1c1f;
+      --surface-muted: #26262a;
+      --text: #e8e8ea;
+      --text-muted: #9a9aa2;
+      --border: rgba(232, 232, 234, 0.14);
+      --accent: #3ddc97;
+      --accent-soft: #16302a;
+      --danger: #e86a5c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 20px 64px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #3ddc97;
+    margin: 0 0 2px;
+  }
+  .subtitle { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
+  .sub { color: var(--text-muted); font-size: 12.5px; margin-bottom: 24px; }
+  form { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type="text"] {
+    flex: 1 1 280px;
+    min-width: 0;
+    padding: 11px 14px;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  select, button {
+    padding: 11px 16px;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #04231a;
+    font-weight: 600;
+  }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .sources {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+    margin: 12px 2px 0;
+    font-size: 13.5px;
+  }
+  .source-option { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+  .source-option input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .source-option .hint { color: var(--text-muted); font-size: 12px; }
+  .source-group { display: flex; flex-direction: column; }
+  .caret {
+    width: 0; height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid var(--text-muted);
+    transition: transform .15s ease;
+  }
+  .source-group.open .caret { transform: rotate(180deg); }
+  .engine-sub {
+    display: none;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 8px 0 2px 24px;
+    padding: 9px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .source-group.open .engine-sub { display: flex; }
+  .engine-sub-title { font-size: 12.5px; color: var(--text-muted); }
+  .engine-option { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+  .engine-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .log {
+    margin-top: 18px;
+    padding: 12px 14px;
+    background: var(--surface-muted);
+    border-radius: var(--radius);
+    font-size: 12.5px;
+    color: var(--text-muted);
+    max-height: 168px;
+    overflow-y: auto;
+    display: none;
+  }
+  .log.show { display: block; }
+  .log div { white-space: pre-wrap; }
+  .summary { margin: 22px 0 12px; font-size: 13px; color: var(--text-muted); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    margin-bottom: 12px;
+  }
+  .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+  .host { font-weight: 600; font-size: 15px; }
+  .badge {
+    font-size: 12px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .badge.ok { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .badge.bad { color: var(--danger); border-color: var(--danger); }
+  .badge.quality {
+    color: #b45309;
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+    font-weight: 600;
+  }
+  .badge.buffer-smooth { color: #15803d; border-color: #22c55e; background: rgba(34, 197, 94, 0.12); }
+  .badge.buffer-good { color: #1d4ed8; border-color: #60a5fa; background: rgba(59, 130, 246, 0.12); }
+  .badge.buffer-risk { color: #b45309; border-color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
+  .badge.buffer-slow { color: #dc2626; border-color: #ef4444; background: rgba(239, 68, 68, 0.12); }
+  .buffer-detail { margin: 4px 0 0; font-size: 12px; }
+  .meta { font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; }
+  .stream { display: flex; gap: 8px; align-items: stretch; }
+  .stream code {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    background: var(--surface-muted);
+    border-radius: 8px;
+    font: 12.5px/1.5 ui-monospace, Consolas, monospace;
+    word-break: break-all;
+  }
+  .copy { flex: 0 0 auto; padding: 8px 14px; font-size: 13px; }
+  .foot { margin-top: 9px; font-size: 12.5px; }
+  .foot a { color: var(--text-muted); text-decoration: none; }
+  .foot a:hover { color: var(--accent); text-decoration: underline; }
+  .source-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+  .source-tab {
+    padding: 6px 11px;
+    font-size: 12.5px;
+    background: var(--surface-muted);
+  }
+  .source-tab.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .episodes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 7px;
+    max-height: 330px;
+    overflow-y: auto;
+  }
+  .episode {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 7px 8px;
+    background: var(--surface-muted);
+    border-radius: 8px;
+  }
+  .episode a {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .episode a:hover { color: var(--accent); text-decoration: underline; }
+  .episode .copy { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+  .empty { padding: 28px; text-align: center; color: var(--text-muted); }
+  .group-title {
+    margin: 16px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .group-title:first-child { margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>YOU GET</h1>
+  <div class="subtitle">影视资源检索</div>
+  <div class="sub">输入片名，返回可直接播放的直链。仅检索公开可访问来源，不下载、不存储文件。</div>
+
+  <form id="form">
+    <input id="name" type="text" placeholder="片名，例如：进击的巨人" autocomplete="off" />
+    <select id="type">
+      <option value="全部" selected>全部</option>
+      <option>动漫</option>
+      <option>韩剧</option>
+      <option>美剧</option>
+      <option>日剧</option>
+      <option>国产剧</option>
+      <option>电影</option>
+    </select>
+    <button class="primary" id="go" type="submit">搜索</button>
+  </form>
+
+  <div class="sources">
+    <label class="source-option"><input type="checkbox" id="srcApi" checked />资源站采集 API</label>
+    <div class="source-group" id="webGroup">
+      <label class="source-option">
+        <input type="checkbox" id="srcWeb" />浏览器搜索<span class="hint">该途径较慢</span><span class="caret" aria-hidden="true"></span>
+      </label>
+      <div class="engine-sub" id="engineSub">
+        <span class="engine-sub-title">搜索引擎</span>
+        <label class="engine-option"><input type="checkbox" class="engine-cb" value="bing" checked />Bing</label>
+        <label class="engine-option"><input type="checkbox" class="engine-cb" value="google" checked />Google</label>
+        <label class="engine-option"><input type="checkbox" class="engine-cb" value="so360" checked />360</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="log" id="log"></div>
+  <div class="summary" id="summary"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+  const form = document.getElementById('form');
+  const nameEl = document.getElementById('name');
+  const typeEl = document.getElementById('type');
+  const srcApiEl = document.getElementById('srcApi');
+  const srcWebEl = document.getElementById('srcWeb');
+  const webGroupEl = document.getElementById('webGroup');
+  const engineCbs = [...document.querySelectorAll('.engine-cb')];
+  const go = document.getElementById('go');
+  const logEl = document.getElementById('log');
+  const summaryEl = document.getElementById('summary');
+  const resultsEl = document.getElementById('results');
+  let es = null;
+
+  function addLog(text) {
+    logEl.classList.add('show');
+    const d = document.createElement('div');
+    d.textContent = text;
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function badge(text, cls) {
+    const s = document.createElement('span');
+    s.className = 'badge' + (cls ? ' ' + cls : '');
+    s.textContent = text;
+    return s;
+  }
+
+  function renderCard(item) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const host = document.createElement('span');
+    host.className = 'host';
+    host.textContent = item.host;
+    head.appendChild(host);
+    head.appendChild(item.ok ? badge('可播放', 'ok') : badge('直链无效', 'bad'));
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const bits = [];
+    if (item.ok && item.minutes) bits.push(item.minutes + ' 分钟');
+    if (item.segs) bits.push(item.segs + ' 分片');
+    if (item.variants > 1) bits.push(item.variants + ' 码率');
+    if (item.encrypted) bits.push('HLS 加密');
+    if (item.episodes) bits.push(item.episodes + ' 个选集链接');
+    if (!item.ok && item.error) bits.push(item.error);
+    meta.textContent = bits.join(' · ') || '—';
+
+    const stream = document.createElement('div');
+    stream.className = 'stream';
+    const code = document.createElement('code');
+    code.textContent = item.stream;
+    const copy = document.createElement('button');
+    copy.className = 'copy';
+    copy.type = 'button';
+    copy.textContent = '复制';
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(item.stream);
+        copy.textContent = '已复制';
+      } catch {
+        copy.textContent = '复制失败';
+      }
+      setTimeout(() => (copy.textContent = '复制'), 1500);
+    });
+    stream.appendChild(code);
+    stream.appendChild(copy);
+
+    const foot = document.createElement('div');
+    foot.className = 'foot';
+    const a = document.createElement('a');
+    a.href = item.page;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.textContent = '打开来源页';
+    foot.appendChild(a);
+
+    card.appendChild(head);
+    card.appendChild(meta);
+    card.appendChild(stream);
+    card.appendChild(foot);
+    return card;
+  }
+
+  function renderResourceCard(item) {
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const title = document.createElement('span');
+    title.className = 'host';
+    title.textContent = item.title;
+    head.appendChild(title);
+    head.appendChild(badge(item.source));
+    if (item.year) head.appendChild(badge(item.year));
+    head.appendChild(item.check.ok ? badge('首集可播', 'ok') : badge('首集未通过', 'bad'));
+    if (item.check.quality) head.appendChild(badge(item.check.quality, 'quality'));
+    if (item.check.buffer) {
+      head.appendChild(badge(item.check.bufferText + ' ' + item.check.ratio + '×', 'buffer-' + item.check.buffer));
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = [item.type, item.remarks, item.host, item.playSources.length + ' 条线路']
+      .filter(Boolean)
+      .join(' · ');
+
+    const tabs = document.createElement('div');
+    tabs.className = 'source-tabs';
+    const episodesEl = document.createElement('div');
+    episodesEl.className = 'episodes';
+    let active = 0;
+
+    function drawEpisodes() {
+      const nodes = item.playSources[active].episodes.map((ep) => {
+        const row = document.createElement('div');
+        row.className = 'episode';
+        const a = document.createElement('a');
+        a.href = ep.url;
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+        a.title = ep.url;
+        a.textContent = ep.label;
+        const copy = document.createElement('button');
+        copy.className = 'copy';
+        copy.type = 'button';
+        copy.textContent = '复制';
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(ep.url);
+            copy.textContent = '已复制';
+          } catch {
+            copy.textContent = '复制失败';
+          }
+          setTimeout(() => (copy.textContent = '复制'), 1500);
+        });
+        row.appendChild(a);
+        row.appendChild(copy);
+        return row;
+      });
+      episodesEl.replaceChildren(...nodes);
+      [...tabs.children].forEach((tab, index) => tab.classList.toggle('active', index === active));
+    }
+
+    item.playSources.forEach((line, index) => {
+      const tab = document.createElement('button');
+      tab.className = 'source-tab';
+      tab.type = 'button';
+      tab.textContent = line.from + '（' + line.episodes.length + '）';
+      tab.addEventListener('click', () => {
+        active = index;
+        drawEpisodes();
+      });
+      tabs.appendChild(tab);
+    });
+    drawEpisodes();
+
+    const foot = document.createElement('div');
+    foot.className = 'foot meta';
+    const check = item.check;
+    const sizeText = check.width && check.height ? check.width + '×' + check.height : '';
+    foot.textContent =
+      '仅抽验 ' + check.from + ' 的 ' + check.label +
+      (check.ok && (check.minutes || sizeText)
+        ? '（' + [check.minutes ? check.minutes + ' 分钟' : '', sizeText].filter(Boolean).join(' · ') + '）'
+        : '') +
+      '，其他线路和剧集未逐一验证' + (!check.ok && check.error ? '：' + check.error : '');
+
+    let bufferDetail = null;
+    if (check.buffer && check.bitrateKbps) {
+      bufferDetail = document.createElement('div');
+      bufferDetail.className = 'buffer-detail';
+      const mbps = (kb) => (kb / 1000).toFixed(1);
+      const parts = [
+        `首集前 ${check.sampleSeconds || 0} 秒分片实测：视频码率 ${mbps(check.bitrateKbps)} Mbps`,
+        `本机下载 ${mbps(check.speedKbps)} Mbps`,
+        `余量 ${check.ratio}×`,
+      ];
+      if (check.slowStart) parts.push('首片响应 ' + (check.ttfbMs / 1000).toFixed(1) + 's，起播等待较久');
+      bufferDetail.textContent = parts.join(' · ') + '（多源并发抽测的瞬时速度，单源播放通常更快；高峰时段可能不同）';
+    }
+
+    card.appendChild(head);
+    card.appendChild(meta);
+    card.appendChild(tabs);
+    card.appendChild(episodesEl);
+    card.appendChild(foot);
+    if (bufferDetail) card.appendChild(bufferDetail);
+    return card;
+  }
+
+  function finish(data) {
+    const items = data.items || [];
+    const stats = data.stats || {};
+    const apiStats = stats.api;
+    const webStats = stats.web;
+    const parts = [];
+    if (apiStats) {
+      parts.push(
+        `资源站 ${apiStats.titles} 个条目、${apiStats.lines} 条线路，首集抽验通过 ${apiStats.playable} 个`
+      );
+    }
+    if (webStats) {
+      const engineNames = (webStats.engines || [])
+        .map((e) => (e === 'so360' ? '360' : e === 'google' ? 'Google' : 'Bing'))
+        .join(' / ');
+      parts.push(
+        `浏览器搜索（${engineNames || '未选引擎'}）候选 ${webStats.candidates || 0} 个、直链 ${webStats.withStream || 0} 条，可播 ${webStats.playable || 0} 条`
+      );
+    }
+    summaryEl.textContent = (parts.length ? parts.join('；') : '没有找到结果') +
+      `，总耗时 ${stats.elapsed ?? 0} 秒`;
+
+    resultsEl.innerHTML = '';
+    if (!items.length) {
+      const d = document.createElement('div');
+      d.className = 'empty';
+      d.textContent = '所选途径没有返回结果，可调整片名或勾选其他途径';
+      resultsEl.appendChild(d);
+    } else if (data.mode === 'mixed') {
+      // 两条途径同时勾选时分组展示，避免两类卡片混淆
+      const groups = [
+        ['资源站采集 API', items.filter((it) => it.kind === 'api')],
+        ['浏览器搜索', items.filter((it) => it.kind === 'web')],
+      ].filter(([, list]) => list.length);
+      for (const [label, list] of groups) {
+        const h = document.createElement('div');
+        h.className = 'group-title';
+        h.textContent = label;
+        resultsEl.appendChild(h);
+        for (const it of list) {
+          resultsEl.appendChild(it.kind === 'api' ? renderResourceCard(it) : renderCard(it));
+        }
+      }
+    } else {
+      for (const it of items) {
+        resultsEl.appendChild(it.kind === 'api' ? renderResourceCard(it) : renderCard(it));
+      }
+    }
+    go.disabled = false;
+    go.textContent = '搜索';
+  }
+
+  // 勾选“浏览器搜索”后展开搜索引擎下拉子列表
+  srcWebEl.addEventListener('change', () => {
+    webGroupEl.classList.toggle('open', srcWebEl.checked);
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = nameEl.value.trim();
+    if (!name) return;
+
+    const useApi = srcApiEl.checked;
+    const useWeb = srcWebEl.checked;
+    const engines = engineCbs.filter((cb) => cb.checked).map((cb) => cb.value);
+    if (!useApi && !useWeb) {
+      addLog('请至少勾选一种搜索途径');
+      return;
+    }
+    if (useWeb && engines.length === 0) {
+      addLog('请至少勾选一个搜索引擎（Bing / Google / 360）');
+      return;
+    }
+
+    if (es) es.close();
+    logEl.innerHTML = '';
+    summaryEl.textContent = '';
+    resultsEl.innerHTML = '';
+    go.disabled = true;
+    go.textContent = '检索中…';
+
+    const params = new URLSearchParams({
+      name,
+      type: typeEl.value,
+      api: useApi ? '1' : '0',
+      web: useWeb ? '1' : '0',
+      engines: engines.join(','),
+    });
+    es = new EventSource('/api/search?' + params.toString());
+    es.addEventListener('stage', (ev) => addLog(JSON.parse(ev.data).text));
+    es.addEventListener('done', (ev) => {
+      es.close();
+      es = null;
+      finish(JSON.parse(ev.data));
+    });
+    es.addEventListener('error', (ev) => {
+      if (ev.data) addLog('出错: ' + JSON.parse(ev.data).message);
+      if (es) {
+        es.close();
+        es = null;
+      }
+      go.disabled = false;
+      go.textContent = '搜索';
+    });
+  });
+</script>
+</body>
+</html>
